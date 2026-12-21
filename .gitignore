@@ -1,0 +1,9 @@
+build/
+*.idsig
+keystore.jks
+.gradle/
+app/build/
+local.properties
+*firebase-adminsdk*.json
+*serviceAccount*.json
+*.key.json
