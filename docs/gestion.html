@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Türk TV Web</title>
+<style>
+  :root { --bg:#111318; --card:#1b1e26; --line:#2a2f3a; --text:#eef0f4; --muted:#9aa3b2; --red:#c8102e; --ok:#2e9e5b; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
+  header { background:var(--red); padding:16px 20px; font-size:22px; font-weight:700; }
+  main { max-width:640px; margin:0 auto; padding:16px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:16px; }
+  h2 { font-size:16px; margin:0 0 12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  button { font:inherit; border:0; border-radius:10px; padding:12px 16px; cursor:pointer; color:#fff; background:#3a4150; }
+  button:active { transform:scale(.98); }
+  button.red { background:var(--red); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:10px; }
+  .row > * { flex:1; }
+  input { width:100%; font:inherit; padding:12px; border-radius:10px; border:1px solid var(--line); background:#0d0f13; color:var(--text); }
+  ul { list-style:none; margin:0; padding:0; }
+  li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); }
+  li:last-child { border-bottom:0; }
+  li .num { color:var(--muted); width:28px; display:inline-block; }
+  #msg { min-height:22px; color:var(--muted); margin-top:10px; }
+  #msg.ok { color:#6fd39a; } #msg.err { color:#ff8a8a; }
+  .small { font-size:13px; color:var(--muted); line-height:1.5; }
+  a { color:#8fb4ff; }
+</style>
+</head>
+<body>
+<header>Türk TV Web</header>
+<main>
+  <div class="card" id="loginCard">
+    <h2>Accès</h2>
+    <p class="small">Colle ton jeton GitHub (limité au dépôt tv-turk-web, droit « Contents : Read and write »). Il reste uniquement sur cet appareil.</p>
+    <input id="token" type="password" placeholder="github_pat_..." autocomplete="off">
+    <div class="row" style="margin-top:10px"><button class="red" id="saveToken">Enregistrer</button></div>
+  </div>
+
+  <div class="card" id="actions" hidden>
+    <h2>Box</h2>
+    <div class="row">
+      <button id="reload">↻ Recharger</button>
+      <button id="restart">⏻ Redémarrer</button>
+    </div>
+    <div id="msg"></div>
+  </div>
+
+  <div class="card" id="chanCard" hidden>
+    <h2>Chaînes</h2>
+    <ul id="channels"></ul>
+  </div>
+
+  <p class="small" id="logout" hidden><a href="#" id="forget">Oublier le jeton sur cet appareil</a></p>
+</main>
+<script>
+const API = "https://api.github.com/repos/Lturko-54/tv-turk-web/contents/config.json";
+const $ = id => document.getElementById(id);
+let busy = false;
+
+const b64decode = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\n/g, "")), c => c.charCodeAt(0)));
+const b64encode = str => { const bytes = new TextEncoder().encode(str); let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b)); return btoa(bin); };
+
+function say(text, kind) { const m = $("msg"); m.textContent = text; m.className = kind || ""; }
+
+async function gh(method, body) {
+  const r = await fetch(API + (method === "GET" ? "?t=" + Date.now() : ""), {
+    method,
+    headers: { "Authorization": "Bearer " + localStorage.getItem("ghToken"), "Accept": "application/vnd.github+json" },
+    body: body ? JSON.stringify(body) : undefined,
+    cache: "no-store"
+  });
+  if (!r.ok) throw new Error(r.status === 401 ? "jeton refusé" : r.status === 404 ? "dépôt introuvable ou jeton sans accès" : "erreur GitHub " + r.status);
+  return r.json();
+}
+
+async function load() {
+  const f = await gh("GET");
+  const cfg = JSON.parse(b64decode(f.content));
+  const ul = $("channels"); ul.innerHTML = "";
+  cfg.channels.filter(c => c.enabled !== false).forEach((c, i) => {
+    const li = document.createElement("li");
+    const name = document.createElement("span");
+    name.innerHTML = '<span class="num">' + (i + 1) + "</span>";
+    name.appendChild(document.createTextNode(c.name));
+    const b = document.createElement("button"); b.className = "red"; b.textContent = "▶ Lancer";
+    b.onclick = () => send("play", c.name);
+    li.append(name, b); ul.appendChild(li);
+  });
+  $("loginCard").hidden = true; $("actions").hidden = false; $("chanCard").hidden = false; $("logout").hidden = false;
+}
+
+async function send(action, channel) {
+  if (busy) return; busy = true;
+  document.querySelectorAll("button").forEach(b => b.disabled = true);
+  say("Envoi…");
+  try {
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const f = await gh("GET");
+      const cfg = JSON.parse(b64decode(f.content));
+      const id = ((cfg.command && cfg.command.id) || 0) + 1;
+      cfg.command = { id, action, channel: channel || "" };
+      const label = action === "play" ? "lancer " + channel : action === "reload" ? "recharger" : "redémarrer";
+      try {
+        await gh("PUT", { message: "Commande " + id + " : " + label, content: b64encode(JSON.stringify(cfg, null, 2) + "\n"), sha: f.sha });
+        say("Envoyé : " + label + ". La box l'appliquera dans moins d'une minute.", "ok");
+        return;
+      } catch (e) { if (!/409|422/.test(e.message)) throw e; }
+    }
+    throw new Error("conflit, réessaie");
+  } catch (e) {
+    say("Échec : " + e.message, "err");
+  } finally {
+    busy = false;
+    document.querySelectorAll("button").forEach(b => b.disabled = false);
+  }
+}
+
+$("saveToken").onclick = async () => {
+  const t = $("token").value.trim(); if (!t) return;
+  localStorage.setItem("ghToken", t); $("token").value = "";
+  try { await load(); } catch (e) { localStorage.removeItem("ghToken"); alert("Accès impossible : " + e.message); }
+};
+$("reload").onclick = () => send("reload");
+$("restart").onclick = () => send("restart");
+$("forget").onclick = e => { e.preventDefault(); localStorage.removeItem("ghToken"); location.reload(); };
+
+if (localStorage.getItem("ghToken")) load().catch(e => { $("loginCard").hidden = false; alert("Accès impossible : " + e.message); });
+</script>
+</body>
+</html>

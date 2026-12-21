@@ -1,134 +1,113 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="tr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title>Türk TV Web</title>
+<title>Türk TV</title>
 <style>
-  :root { --bg:#111318; --card:#1b1e26; --line:#2a2f3a; --text:#eef0f4; --muted:#9aa3b2; --red:#c8102e; --ok:#2e9e5b; }
-  * { box-sizing: border-box; }
-  body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); }
-  header { background:var(--red); padding:16px 20px; font-size:22px; font-weight:700; }
-  main { max-width:640px; margin:0 auto; padding:16px; }
-  .card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:16px; }
-  h2 { font-size:16px; margin:0 0 12px; color:var(--muted); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
-  button { font:inherit; border:0; border-radius:10px; padding:12px 16px; cursor:pointer; color:#fff; background:#3a4150; }
-  button:active { transform:scale(.98); }
-  button.red { background:var(--red); }
-  button:disabled { opacity:.5; cursor:default; }
-  .row { display:flex; gap:10px; }
-  .row > * { flex:1; }
-  input { width:100%; font:inherit; padding:12px; border-radius:10px; border:1px solid var(--line); background:#0d0f13; color:var(--text); }
-  ul { list-style:none; margin:0; padding:0; }
-  li { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid var(--line); }
-  li:last-child { border-bottom:0; }
-  li .num { color:var(--muted); width:28px; display:inline-block; }
-  #msg { min-height:22px; color:var(--muted); margin-top:10px; }
-  #msg.ok { color:#6fd39a; } #msg.err { color:#ff8a8a; }
-  .small { font-size:13px; color:var(--muted); line-height:1.5; }
-  a { color:#8fb4ff; }
+  html, body { margin:0; height:100%; background:#000; overflow:hidden; font-family: Arial, Helvetica, sans-serif; cursor:default; }
+  video { position:fixed; inset:0; width:100%; height:100%; object-fit:contain; background:#000; }
+  /* deux grandes zones : gauche = chaîne précédente, droite = chaîne suivante */
+  .zone { position:fixed; top:0; bottom:0; width:50%; z-index:2; }
+  #prev { left:0; } #next { right:0; }
+  .hint { position:fixed; top:50%; transform:translateY(-50%); z-index:3; color:#fff; font-size:64px; opacity:0;
+          text-shadow:0 0 12px #000; transition:opacity .4s; pointer-events:none; }
+  #hprev { left:30px; } #hnext { right:30px; }
+  body.show .hint { opacity:.75; }
+  #info { position:fixed; top:30px; left:40px; z-index:4; color:#fff; font-size:40px; background:rgba(0,0,0,.75);
+          padding:14px 28px; border-radius:16px; display:none; pointer-events:none; }
+  #status { position:fixed; top:50%; left:50%; transform:translate(-50%,-50%); z-index:4; color:#fff; font-size:34px;
+            background:rgba(0,0,0,.65); padding:20px 32px; border-radius:16px; text-align:center; display:none; pointer-events:none; }
 </style>
 </head>
-<body>
-<header>Türk TV Web</header>
-<main>
-  <div class="card" id="loginCard">
-    <h2>Accès</h2>
-    <p class="small">Colle ton jeton GitHub (limité au dépôt tv-turk-web, droit « Contents : Read and write »). Il reste uniquement sur cet appareil.</p>
-    <input id="token" type="password" placeholder="github_pat_..." autocomplete="off">
-    <div class="row" style="margin-top:10px"><button class="red" id="saveToken">Enregistrer</button></div>
-  </div>
-
-  <div class="card" id="actions" hidden>
-    <h2>Box</h2>
-    <div class="row">
-      <button id="reload">↻ Recharger</button>
-      <button id="restart">⏻ Redémarrer</button>
-    </div>
-    <div id="msg"></div>
-  </div>
-
-  <div class="card" id="chanCard" hidden>
-    <h2>Chaînes</h2>
-    <ul id="channels"></ul>
-  </div>
-
-  <p class="small" id="logout" hidden><a href="#" id="forget">Oublier le jeton sur cet appareil</a></p>
-</main>
+<body class="show">
+<video id="v" autoplay playsinline></video>
+<div class="zone" id="prev" title="Önceki kanal"></div>
+<div class="zone" id="next" title="Sonraki kanal"></div>
+<div class="hint" id="hprev">◀</div>
+<div class="hint" id="hnext">▶</div>
+<div id="info"></div>
+<div id="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1/dist/hls.min.js"></script>
 <script>
-const API = "https://api.github.com/repos/Lturko-54/tv-turk-web/contents/config.json";
-const $ = id => document.getElementById(id);
-let busy = false;
+var CONFIG = "https://raw.githubusercontent.com/Lturko-54/tv-turk-web/main/config.json";
+var v = document.getElementById("v");
+var channels = [], index = 0, streamIdx = 0, hls = null, gen = 0, timer = null, hideInfoT = null, hintT = null;
 
-const b64decode = b64 => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\n/g, "")), c => c.charCodeAt(0)));
-const b64encode = str => { const bytes = new TextEncoder().encode(str); let bin = ""; bytes.forEach(b => bin += String.fromCharCode(b)); return btoa(bin); };
-
-function say(text, kind) { const m = $("msg"); m.textContent = text; m.className = kind || ""; }
-
-async function gh(method, body) {
-  const r = await fetch(API + (method === "GET" ? "?t=" + Date.now() : ""), {
-    method,
-    headers: { "Authorization": "Bearer " + localStorage.getItem("ghToken"), "Accept": "application/vnd.github+json" },
-    body: body ? JSON.stringify(body) : undefined,
-    cache: "no-store"
-  });
-  if (!r.ok) throw new Error(r.status === 401 ? "jeton refusé" : r.status === 404 ? "dépôt introuvable ou jeton sans accès" : "erreur GitHub " + r.status);
-  return r.json();
+function show(id, text) { var e = document.getElementById(id); e.innerHTML = text; e.style.display = text ? "block" : "none"; }
+function info() {
+  show("info", (index + 1) + "&nbsp;&nbsp;&nbsp;" + channels[index].name);
+  clearTimeout(hideInfoT); hideInfoT = setTimeout(function () { show("info", ""); }, 5000);
+}
+function hints() {
+  document.body.className = "show";
+  clearTimeout(hintT); hintT = setTimeout(function () { document.body.className = ""; }, 4000);
+}
+function urlsOf(c) {
+  var list = [];
+  (c.urls || []).forEach(function (u) { list.push(typeof u === "string" ? u : u.url); });
+  if (c.url) list.push(c.url);
+  // page en https : les liens http ne peuvent pas être lus
+  return list.filter(function (u) { return u.indexOf("https://") === 0; });
 }
 
-async function load() {
-  const f = await gh("GET");
-  const cfg = JSON.parse(b64decode(f.content));
-  const ul = $("channels"); ul.innerHTML = "";
-  cfg.channels.filter(c => c.enabled !== false).forEach((c, i) => {
-    const li = document.createElement("li");
-    const name = document.createElement("span");
-    name.innerHTML = '<span class="num">' + (i + 1) + "</span>";
-    name.appendChild(document.createTextNode(c.name));
-    const b = document.createElement("button"); b.className = "red"; b.textContent = "▶ Lancer";
-    b.onclick = () => send("play", c.name);
-    li.append(name, b); ul.appendChild(li);
-  });
-  $("loginCard").hidden = true; $("actions").hidden = false; $("chanCard").hidden = false; $("logout").hidden = false;
-}
-
-async function send(action, channel) {
-  if (busy) return; busy = true;
-  document.querySelectorAll("button").forEach(b => b.disabled = true);
-  say("Envoi…");
-  try {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      const f = await gh("GET");
-      const cfg = JSON.parse(b64decode(f.content));
-      const id = ((cfg.command && cfg.command.id) || 0) + 1;
-      cfg.command = { id, action, channel: channel || "" };
-      const label = action === "play" ? "lancer " + channel : action === "reload" ? "recharger" : "redémarrer";
-      try {
-        await gh("PUT", { message: "Commande " + id + " : " + label, content: b64encode(JSON.stringify(cfg, null, 2) + "\n"), sha: f.sha });
-        say("Envoyé : " + label + ". La box l'appliquera dans moins d'une minute.", "ok");
-        return;
-      } catch (e) { if (!/409|422/.test(e.message)) throw e; }
-    }
-    throw new Error("conflit, réessaie");
-  } catch (e) {
-    say("Échec : " + e.message, "err");
-  } finally {
-    busy = false;
-    document.querySelectorAll("button").forEach(b => b.disabled = false);
+function play() {
+  var my = ++gen;
+  clearTimeout(timer);
+  var urls = urlsOf(channels[index]);
+  if (streamIdx >= urls.length) { fail(my); return; }
+  var url = urls[streamIdx];
+  try { localStorage.setItem("lastChannel", channels[index].name); } catch (e) {}
+  show("status", "Yükleniyor…");
+  if (hls) { hls.destroy(); hls = null; }
+  var nativeHls = v.canPlayType("application/vnd.apple.mpegurl");
+  if (!nativeHls && window.Hls && Hls.isSupported()) {
+    hls = new Hls({ capLevelToPlayerSize: true, maxBufferLength: 30 });
+    hls.on(Hls.Events.ERROR, function (ev, d) { if (d.fatal && my === gen) next(my); });
+    hls.loadSource(url);
+    hls.attachMedia(v);
+  } else {
+    v.src = url;
   }
+  v.play().catch(function () {});
+  timer = setTimeout(function () { if (my === gen && v.readyState < 3) next(my); }, 25000);
+}
+function next(my) { if (my !== gen) return; streamIdx++; play(); }
+function fail(my) {
+  if (my !== gen) return;
+  show("status", "Bu kanal şu an yayında değil.<br>Sonraki kanala geçiliyor…");
+  timer = setTimeout(function () { if (my === gen) zap(1); }, 4000);
+}
+function zap(dir) {
+  index = (index + dir + channels.length) % channels.length;
+  streamIdx = 0; info(); hints(); play();
 }
 
-$("saveToken").onclick = async () => {
-  const t = $("token").value.trim(); if (!t) return;
-  localStorage.setItem("ghToken", t); $("token").value = "";
-  try { await load(); } catch (e) { localStorage.removeItem("ghToken"); alert("Accès impossible : " + e.message); }
-};
-$("reload").onclick = () => send("reload");
-$("restart").onclick = () => send("restart");
-$("forget").onclick = e => { e.preventDefault(); localStorage.removeItem("ghToken"); location.reload(); };
+v.addEventListener("playing", function () { show("status", ""); clearTimeout(timer); });
+v.addEventListener("waiting", function () { show("status", "Yükleniyor…"); });
+v.addEventListener("error", function () { if (!hls) next(gen); });
 
-if (localStorage.getItem("ghToken")) load().catch(e => { $("loginCard").hidden = false; alert("Accès impossible : " + e.message); });
+document.getElementById("prev").onclick = function () { zap(-1); };
+document.getElementById("next").onclick = function () { zap(1); };
+document.addEventListener("mousemove", hints);
+document.addEventListener("keydown", function (e) {
+  var k = e.keyCode;
+  if (k === 38 || k === 39 || k === 33 || k === 427) { zap(1); e.preventDefault(); }       // haut, droite, page/chaîne +
+  else if (k === 40 || k === 37 || k === 34 || k === 428) { zap(-1); e.preventDefault(); } // bas, gauche, page/chaîne -
+  else if (k === 13) { info(); }
+});
+
+fetch(CONFIG + "?t=" + Date.now(), { cache: "no-store" })
+  .then(function (r) { return r.json(); })
+  .then(function (cfg) {
+    channels = cfg.channels.filter(function (c) { return c.enabled !== false && urlsOf(c).length; });
+    var last = null; try { last = localStorage.getItem("lastChannel"); } catch (e) {}
+    var want = last || cfg.startChannel;
+    channels.forEach(function (c, i) { if (c.name === want) index = i; });
+    info(); hints(); play();
+  })
+  .catch(function () { show("status", "İnternet bağlantısı yok"); });
 </script>
 </body>
 </html>
