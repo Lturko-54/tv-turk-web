@@ -23,8 +23,8 @@
 </head>
 <body class="show">
 <video id="v" autoplay playsinline></video>
-<div class="zone" id="prev" title="Önceki kanal"></div>
-<div class="zone" id="next" title="Sonraki kanal"></div>
+<div class="zone" id="prev"></div>
+<div class="zone" id="next"></div>
 <div class="hint" id="hprev">◀</div>
 <div class="hint" id="hnext">▶</div>
 <div id="info"></div>
@@ -90,7 +90,24 @@ v.addEventListener("error", function () { if (!hls) next(gen); });
 
 document.getElementById("prev").onclick = function () { zap(-1); };
 document.getElementById("next").onclick = function () { zap(1); };
-document.addEventListener("mousemove", hints);
+// Mode souris de la télé : chaque appui sur une flèche déplace le pointeur de quelques pixels.
+// Un petit déplacement suffit : droite ou haut = chaîne suivante, gauche ou bas = précédente.
+var lastPos = null, acc = { x: 0, y: 0 }, accT = null, lastZap = 0;
+document.addEventListener("mousemove", function (e) {
+  hints();
+  if (lastPos) { acc.x += e.clientX - lastPos.x; acc.y += e.clientY - lastPos.y; }
+  lastPos = { x: e.clientX, y: e.clientY };
+  clearTimeout(accT);
+  accT = setTimeout(function () {
+    var ax = Math.abs(acc.x), ay = Math.abs(acc.y);
+    if (Date.now() - lastZap > 1000 && Math.max(ax, ay) >= 1) {
+      var dir = ax >= ay ? (acc.x > 0 ? 1 : -1) : (acc.y < 0 ? 1 : -1);
+      lastZap = Date.now();
+      zap(dir);
+    }
+    acc = { x: 0, y: 0 };
+  }, 150);
+});
 document.addEventListener("keydown", function (e) {
   var k = e.keyCode;
   if (k === 38 || k === 39 || k === 33 || k === 427) { zap(1); e.preventDefault(); }       // haut, droite, page/chaîne +
