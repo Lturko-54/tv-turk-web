@@ -17,11 +17,6 @@ select{background:#e5e5ea;color:#111;max-width:100%}
 button:disabled{opacity:.35}
 video,img.photo{width:100%;border-radius:10px;background:#000;margin-top:6px}
 .note{color:#666;font-size:14px;margin:6px 0}
-.verdict{border-top:1px solid #eee;margin-top:10px;padding-top:6px}
-.verdict button{background:#e5e5ea;color:#111}
-.verdict button.ok.on{background:#1f9d4c;color:#fff}.verdict button.ko.on{background:#d33;color:#fff}
-label{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #eee}
-input[type=checkbox]{width:22px;height:22px;flex:none}
 meter,audio{width:100%}
 .lien{display:block;background:#0a66d8;color:#fff;text-decoration:none;border-radius:10px;padding:12px 14px;margin:8px 2px}
 .num{width:100%;font:inherit;padding:11px;margin:4px 0;border:1px solid #bbb;border-radius:10px}
@@ -38,8 +33,6 @@ pre{white-space:pre-wrap;font-size:14px;margin:6px 0}
 <main>
 <h1>Test iPhone 15 d'occasion</h1>
 <p class="note">Rien n'est envoyé : photos, sons et position restent sur ce téléphone. Autorise les accès quand Safari le demande.</p>
-<section><h2>Bilan</h2><div id="bilan"></div><button id="raz">Remettre à zéro (autre téléphone)</button></section>
-
 <section><h2>Antivol</h2>
 <p class="note">Réglages > Général > Informations : garde le doigt sur l'IMEI (ou le numéro de série), touche Copier, reviens ici et touche Coller. Sur l'écran « Bonjour », touche le bouton ⓘ en bas à droite pour voir ces numéros. Apple interdit aux sites de composer *#06#. Rien n'est envoyé par cette page.</p>
 <input class="num" id="imei1" inputmode="numeric" autocomplete="off" placeholder="IMEI du téléphone" aria-label="IMEI affiché par le téléphone">
@@ -51,11 +44,9 @@ pre{white-space:pre-wrap;font-size:14px;margin:6px 0}
 <button data-coller="serie">Coller le n° de série</button>
 <a class="lien" id="apple" href="https://checkcoverage.apple.com/?locale=fr_FR" target="_blank" rel="noopener noreferrer">Copier le n° de série et ouvrir Apple</a>
 <p class="note">Apple confirme le modèle et la garantie, mais ne dit pas si l'iPhone est volé.</p>
-<div id="listeVol"></div>
-<p class="note">Coche cette partie sur ton propre téléphone : effacer l'iPhone du vendeur efface aussi ce bilan. Au moindre point douteux, n'achète pas.</p>
 </section>
 
-<section data-t="Caméras"><h2>Caméras et torche</h2>
+<section><h2>Caméras et torche</h2>
 <button id="arriere">Arrière</button><button id="avant">Avant</button><button id="stop">Arrêter</button>
 <div><select id="objectifs" hidden></select></div>
 <video id="video" playsinline muted autoplay></video>
@@ -65,92 +56,38 @@ pre{white-space:pre-wrap;font-size:14px;margin:6px 0}
 <img id="cliche" class="photo" hidden alt="Photo prise">
 </section>
 
-<section data-t="Micro"><h2>Micro</h2>
+<section><h2>Micro</h2>
 <button id="rec">Enregistrer</button>
 <meter id="vu" min="0" max="1" value="0"></meter>
 <audio id="ecoute" controls playsinline hidden></audio>
 <p class="note" id="micInfo">Parle près du bas du téléphone, arrête, puis réécoute.</p>
 </section>
 
-<section data-t="Haut-parleurs"><h2>Haut-parleurs</h2>
+<section><h2>Haut-parleurs</h2>
 <button data-son="-1">Gauche</button><button data-son="1">Droite</button><button data-son="0">Les deux</button><button id="balayage">Balayage grave → aigu</button>
 <p class="note">Monte le volume et désactive le mode silencieux. Tiens le téléphone en paysage pour séparer les deux côtés. Écoute les grésillements.</p>
 </section>
 
-<section data-t="Écran"><h2>Écran</h2>
+<section><h2>Écran</h2>
 <button id="couleurs">Couleurs</button><button id="tactile">Test tactile</button>
 <p class="note">Couleurs : touche pour passer à la suivante, cherche pixels morts, taches, lignes. Tactile : colorie toutes les cases, puis maintiens le centre pour quitter.<br>Vrai plein écran : bouton Partager de Safari, « Sur l'écran d'accueil », puis ouvre l'icône (supprime-la après).</p>
 </section>
 
-<section data-t="Mouvement"><h2>Capteurs de mouvement</h2>
+<section><h2>Capteurs de mouvement</h2>
 <button id="capteurs">Activer</button>
 <div id="niveau"><div id="bulle"></div></div>
 <pre id="mvt">Incline, tourne et secoue le téléphone.</pre>
 </section>
 
-<section data-t="GPS"><h2>GPS</h2>
+<section><h2>GPS</h2>
 <button id="gps">Localiser</button>
 <pre id="pos">Teste de préférence dehors.</pre>
 </section>
 
-<section data-t="Vérifications manuelles"><h2>Vérifications manuelles</h2><div id="liste"></div></section>
 </main>
 <div id="plein"><div id="grille"></div><div id="info"></div></div>
 <script>
 const $=id=>document.getElementById(id);
-const lire=()=>{try{return JSON.parse(localStorage.getItem('test15b'))||{}}catch(e){return{}}};
-let etat=lire();
-const sauver=()=>{try{localStorage.setItem('test15b',JSON.stringify(etat))}catch(e){}};
-
-const antivol=[
-"Le vendeur se déconnecte de son compte Apple devant toi (Réglages > son nom > Déconnexion) : Localiser est désactivé",
-"Il efface l'iPhone devant toi (Réglages > Général > Transférer ou réinitialiser), puis tu le configures : aucun message « iPhone verrouillé par le propriétaire »",
-"Pendant la configuration, aucun écran « Gestion à distance » (iPhone d'entreprise)",
-"Ta propre carte SIM capte le réseau et un appel passe, sans te contenter du Wi-Fi (un iPhone bloqué pour vol peut quand même s'allumer)",
-"Réglages > Général > Informations : « Aucune restriction de SIM »",
-"IMEI et numéro de série identiques sur l'iPhone, la boîte et la facture",
-"Facture d'origine au nom du vendeur, vérifiée avec sa pièce d'identité",
-"Reçu de vente signé avec nom, date, prix et IMEI"];
-const controles=[
-"Réglages > Général > Informations : aucune pièce signalée inconnue ou déjà utilisée ; modèle et capacité conformes",
-"Batterie : Réglages > Batterie > État de la batterie (capacité maximale et nombre de cycles)",
-"Recharge par câble USB-C : démarre et ne coupe pas en bougeant le câble",
-"Recharge sans fil / MagSafe",
-"Vibreur : bascule le commutateur silencieux, l'iPhone doit vibrer",
-"Commutateur silencieux, volume +, volume − et bouton latéral cliquent et répondent",
-"Face ID : configure-le puis déverrouille plusieurs fois",
-"En appel : écouteur du haut audible, l'autre t'entend",
-"Capteur de proximité : l'écran s'éteint quand tu approches l'iPhone de l'oreille en appel",
-"Wi-Fi et Bluetooth se connectent",
-"True Tone et luminosité automatique fonctionnent",
-"Châssis, vitre arrière et lentilles sans fissure ni jeu ; pas de buée sous les lentilles"];
-
-const remplir=(liste,id,cle)=>liste.forEach((texte,i)=>{
- const l=document.createElement('label'),c=document.createElement('input'),s=document.createElement('span');
- c.type='checkbox';c.checked=!!etat[cle+i];s.textContent=texte;l.append(c,s);$(id).append(l);
- c.onchange=()=>{etat[cle+i]=c.checked;sauver();bilan()};
-});
-remplir(antivol,'listeVol','v');remplir(controles,'liste','c');
-const tests=[...document.querySelectorAll('section[data-t]')].slice(0,-1);
-tests.forEach(sec=>{
- const d=document.createElement('div');d.className='verdict';
- [['ok','OK'],['ko','Problème']].forEach(([v,t])=>{
-  const b=document.createElement('button');b.className=v;b.textContent=t;
-  b.onclick=()=>{etat[sec.dataset.t]=v;sauver();bilan()};d.append(b)});
- sec.append(d);
-});
-function bilan(){
- let lignes=tests.map(s=>{const v=etat[s.dataset.t];
-  s.querySelector('.ok').classList.toggle('on',v==='ok');s.querySelector('.ko').classList.toggle('on',v==='ko');
-  return (v==='ok'?'✅ ':v==='ko'?'❌ ':'⬜ ')+s.dataset.t});
- const n=controles.filter((_,i)=>etat['c'+i]).length;
- lignes.push((n===controles.length?'✅ ':'⬜ ')+'Manuel : '+n+' / '+controles.length);
- const nv=antivol.filter((_,i)=>etat['v'+i]).length;
- lignes.unshift((nv===antivol.length?'✅ ':'⬜ ')+'Antivol : '+nv+' / '+antivol.length);
- $('bilan').innerText=lignes.join('\n');
-}
-bilan();
-$('raz').onclick=()=>{if(confirm('Effacer tous les résultats ?')){etat={};sauver();location.reload()}};
 const erreur=e=>e.name==='NotAllowedError'?'Accès refusé. Recharge la page et autorise (ou Réglages > Apps > Safari).':'Erreur : '+e.message;
 
 /* IMEI */
