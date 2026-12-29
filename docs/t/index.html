@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#f2f2f7">
+<title>Test iPhone 15</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;background:#f2f2f7;color:#111;font:16px -apple-system,system-ui,sans-serif}
+main{max-width:600px;margin:auto;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 30px)}
+h1{font-size:24px;margin:4px 0}h2{font-size:18px;margin:0 0 8px}
+section{background:#fff;border-radius:14px;padding:14px;margin:12px 0}
+button,select{font:inherit;border:0;border-radius:10px;padding:11px 14px;margin:4px 2px;background:#0a66d8;color:#fff}
+select{background:#e5e5ea;color:#111;max-width:100%}
+button:disabled{opacity:.35}
+video,img.photo{width:100%;border-radius:10px;background:#000;margin-top:6px}
+.note{color:#666;font-size:14px;margin:6px 0}
+.verdict{border-top:1px solid #eee;margin-top:10px;padding-top:6px}
+.verdict button{background:#e5e5ea;color:#111}
+.verdict button.ok.on{background:#1f9d4c;color:#fff}.verdict button.ko.on{background:#d33;color:#fff}
+label{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #eee}
+input[type=checkbox]{width:22px;height:22px;flex:none}
+meter,audio{width:100%}
+pre{white-space:pre-wrap;font-size:14px;margin:6px 0}
+#niveau{position:relative;width:140px;height:140px;border:2px solid #999;border-radius:50%;margin:8px auto}
+#bulle{position:absolute;left:55px;top:55px;width:26px;height:26px;border-radius:50%;background:#0a66d8}
+#plein{position:fixed;left:0;top:0;width:100vw;height:100dvh;z-index:9;display:none;touch-action:none;user-select:none;-webkit-user-select:none}
+#grille{display:grid;width:100%;height:100%;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(16,1fr)}
+#grille div{border:1px solid #ccc;background:#fff}#grille div.vu{background:#1f9d4c}
+#info{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#000a;color:#fff;padding:14px 18px;border-radius:12px;text-align:center;pointer-events:none;white-space:pre-line;width:230px}
+</style>
+</head>
+<body>
+<main>
+<h1>Test iPhone 15 d'occasion</h1>
+<p class="note">Rien n'est envoyé : photos, sons et position restent sur ce téléphone. Autorise les accès quand Safari le demande.</p>
+<section><h2>Bilan</h2><div id="bilan"></div><button id="raz">Remettre à zéro (autre téléphone)</button></section>
+
+<section data-t="Caméras"><h2>Caméras et torche</h2>
+<button id="arriere">Arrière</button><button id="avant">Avant</button><button id="stop">Arrêter</button>
+<div><select id="objectifs" hidden></select></div>
+<video id="video" playsinline muted autoplay></video>
+<div id="zoomz" hidden>Zoom <input id="zoom" type="range" step="0.1"></div>
+<button id="photo" disabled>Prendre une photo</button><button id="torche" disabled>Torche</button>
+<p class="note" id="camInfo">Vérifie netteté, taches, mise au point. Essaie chaque objectif de la liste (l'iPhone 15 a un grand-angle et un ultra grand-angle à l'arrière). Touche la photo pour l'agrandir avec un pincement.</p>
+<img id="cliche" class="photo" hidden alt="Photo prise">
+</section>
+
+<section data-t="Micro"><h2>Micro</h2>
+<button id="rec">Enregistrer</button>
+<meter id="vu" min="0" max="1" value="0"></meter>
+<audio id="ecoute" controls playsinline hidden></audio>
+<p class="note" id="micInfo">Parle près du bas du téléphone, arrête, puis réécoute.</p>
+</section>
+
+<section data-t="Haut-parleurs"><h2>Haut-parleurs</h2>
+<button data-son="-1">Gauche</button><button data-son="1">Droite</button><button data-son="0">Les deux</button><button id="balayage">Balayage grave → aigu</button>
+<p class="note">Monte le volume et désactive le mode silencieux. Tiens le téléphone en paysage pour séparer les deux côtés. Écoute les grésillements.</p>
+</section>
+
+<section data-t="Écran"><h2>Écran</h2>
+<button id="couleurs">Couleurs</button><button id="tactile">Test tactile</button>
+<p class="note">Couleurs : touche pour passer à la suivante, cherche pixels morts, taches, lignes. Tactile : colorie toutes les cases, puis maintiens le centre pour quitter.<br>Vrai plein écran : bouton Partager de Safari, « Sur l'écran d'accueil », puis ouvre l'icône (supprime-la après).</p>
+</section>
+
+<section data-t="Mouvement"><h2>Capteurs de mouvement</h2>
+<button id="capteurs">Activer</button>
+<div id="niveau"><div id="bulle"></div></div>
+<pre id="mvt">Incline, tourne et secoue le téléphone.</pre>
+</section>
+
+<section data-t="GPS"><h2>GPS</h2>
+<button id="gps">Localiser</button>
+<pre id="pos">Teste de préférence dehors.</pre>
+</section>
+
+<section data-t="Vérifications manuelles"><h2>Vérifications manuelles</h2><div id="liste"></div></section>
+</main>
+<div id="plein"><div id="grille"></div><div id="info"></div></div>
+<script>
+const $=id=>document.getElementById(id);
+const lire=()=>{try{return JSON.parse(localStorage.getItem('test15'))||{}}catch(e){return{}}};
+let etat=lire();
+const sauver=()=>{try{localStorage.setItem('test15',JSON.stringify(etat))}catch(e){}};
+
+const controles=[
+"Compte Apple déconnecté et iPhone effacé devant toi ; à la réinitialisation, aucun compte d'un tiers n'est demandé (verrouillage d'activation)",
+"IMEI (compose *#06#) identique à la boîte ou facture",
+"Réglages > Général > Informations : aucune pièce signalée inconnue ou déjà utilisée ; modèle et capacité conformes",
+"Réglages > Général > VPN et gestion de l'appareil : aucun profil d'entreprise",
+"Batterie : Réglages > Batterie > État de la batterie (capacité maximale et nombre de cycles)",
+"Recharge par câble USB-C : démarre et ne coupe pas en bougeant le câble",
+"Recharge sans fil / MagSafe",
+"Vibreur : bascule le commutateur silencieux, l'iPhone doit vibrer",
+"Commutateur silencieux, volume +, volume − et bouton latéral cliquent et répondent",
+"Face ID : configure-le puis déverrouille plusieurs fois",
+"Carte SIM : réseau détecté, appel réussi (écouteur du haut audible, l'autre t'entend)",
+"Capteur de proximité : l'écran s'éteint quand tu approches l'iPhone de l'oreille en appel",
+"Wi-Fi et Bluetooth se connectent",
+"True Tone et luminosité automatique fonctionnent",
+"Châssis, vitre arrière et lentilles sans fissure ni jeu ; pas de buée sous les lentilles"];
+
+controles.forEach((texte,i)=>{
+ const l=document.createElement('label'),c=document.createElement('input'),s=document.createElement('span');
+ c.type='checkbox';c.checked=!!etat['c'+i];s.textContent=texte;l.append(c,s);$('liste').append(l);
+ c.onchange=()=>{etat['c'+i]=c.checked;sauver();bilan()};
+});
+const tests=[...document.querySelectorAll('section[data-t]')].slice(0,-1);
+tests.forEach(sec=>{
+ const d=document.createElement('div');d.className='verdict';
+ [['ok','OK'],['ko','Problème']].forEach(([v,t])=>{
+  const b=document.createElement('button');b.className=v;b.textContent=t;
+  b.onclick=()=>{etat[sec.dataset.t]=v;sauver();bilan()};d.append(b)});
+ sec.append(d);
+});
+function bilan(){
+ let lignes=tests.map(s=>{const v=etat[s.dataset.t];
+  s.querySelector('.ok').classList.toggle('on',v==='ok');s.querySelector('.ko').classList.toggle('on',v==='ko');
+  return (v==='ok'?'✅ ':v==='ko'?'❌ ':'⬜ ')+s.dataset.t});
+ const n=controles.filter((_,i)=>etat['c'+i]).length;
+ lignes.push((n===controles.length?'✅ ':'⬜ ')+'Manuel : '+n+' / '+controles.length);
+ $('bilan').innerText=lignes.join('\n');
+}
+bilan();
+$('raz').onclick=()=>{if(confirm('Effacer tous les résultats ?')){etat={};sauver();location.reload()}};
+const erreur=e=>e.name==='NotAllowedError'?'Accès refusé. Recharge la page et autorise (ou Réglages > Apps > Safari).':'Erreur : '+e.message;
+
+/* Caméras */
+let flux=null,torcheOn=false,demande=0;
+function couper(){demande++;if(flux)flux.getTracks().forEach(t=>t.stop());flux=null;torcheOn=false;$('video').srcObject=null;$('photo').disabled=$('torche').disabled=true;$('zoomz').hidden=true}
+async function camera(video){
+ couper();const n=demande;
+ try{
+  const f=await navigator.mediaDevices.getUserMedia({video:{...video,width:{ideal:4032},height:{ideal:3024}}});
+  if(n!==demande){f.getTracks().forEach(t=>t.stop());return}
+  flux=f;$('video').srcObject=f;$('video').play().catch(()=>{});$('photo').disabled=false;
+  const piste=f.getVideoTracks()[0],cap=piste.getCapabilities?piste.getCapabilities():{};
+  $('torche').disabled=!cap.torch;
+  if(cap.zoom){const z=$('zoom');z.min=cap.zoom.min;z.max=Math.min(cap.zoom.max,10);z.value=piste.getSettings().zoom||1;$('zoomz').hidden=false;z.oninput=()=>piste.applyConstraints({advanced:[{zoom:+z.value}]}).catch(()=>{})}
+  const liste=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');
+  const s=$('objectifs');s.innerHTML='';
+  liste.forEach((d,i)=>s.add(new Option(d.label||'Objectif '+(i+1),d.deviceId)));
+  s.value=piste.getSettings().deviceId;s.hidden=liste.length<2;
+  $('camInfo').textContent=piste.label+(cap.torch?' · torche disponible':' · torche non disponible sur cette caméra ou cette version de Safari');
+ }catch(e){$('camInfo').textContent=erreur(e)}
+}
+$('arriere').onclick=()=>camera({facingMode:{exact:'environment'}});
+$('avant').onclick=()=>camera({facingMode:'user'});
+$('stop').onclick=couper;
+$('objectifs').onchange=e=>camera({deviceId:{exact:e.target.value}});
+$('torche').onclick=async()=>{try{torcheOn=!torcheOn;await flux.getVideoTracks()[0].applyConstraints({advanced:[{torch:torcheOn}]})}catch(e){$('camInfo').textContent=erreur(e)}};
+$('photo').onclick=()=>{const v=$('video'),c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);$('cliche').src=c.toDataURL('image/jpeg',.92);$('cliche').hidden=false};
+
+/* Son */
+let ctx;
+function audio(type){if(navigator.audioSession)navigator.audioSession.type=type;ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();ctx.resume();return ctx}
+function son(cote,balayage){
+ const a=audio('playback'),o=a.createOscillator(),g=a.createGain(),t=a.currentTime,d=balayage?6:1.5;
+ o.frequency.setValueAtTime(balayage?80:600,t);if(balayage)o.frequency.exponentialRampToValueAtTime(14000,t+d);
+ g.gain.value=.4;o.connect(g);
+ if(a.createStereoPanner){const p=a.createStereoPanner();p.pan.value=cote;g.connect(p);p.connect(a.destination)}else g.connect(a.destination);
+ o.start();o.stop(t+d);
+}
+document.querySelectorAll('[data-son]').forEach(b=>b.onclick=()=>son(+b.dataset.son));
+$('balayage').onclick=()=>son(0,true);
+
+/* Micro */
+let enr=null,occupe=false;
+$('rec').onclick=async()=>{
+ if(enr){enr.stop();return}
+ if(occupe)return;occupe=true;
+ try{
+  const a=audio('play-and-record');
+  const f=await navigator.mediaDevices.getUserMedia({audio:true});
+  const src=a.createMediaStreamSource(f),an=a.createAnalyser(),data=new Uint8Array(an.fftSize);src.connect(an);
+  const morceaux=[];enr=new MediaRecorder(f);
+  let boucle=setInterval(()=>{an.getByteTimeDomainData(data);let m=0;data.forEach(v=>m=Math.max(m,Math.abs(v-128)/128));$('vu').value=m},80);
+  enr.ondataavailable=e=>morceaux.push(e.data);
+  enr.onstop=()=>{clearInterval(boucle);$('vu').value=0;f.getTracks().forEach(t=>t.stop());src.disconnect();
+   if(navigator.audioSession)navigator.audioSession.type='playback';
+   $('ecoute').src=URL.createObjectURL(new Blob(morceaux,{type:enr.mimeType}));$('ecoute').hidden=false;
+   enr=null;$('rec').textContent='Enregistrer';$('micInfo').textContent='Appuie sur lecture pour réécouter.'};
+  enr.start();$('rec').textContent='Arrêter';$('micInfo').textContent='Enregistrement en cours…';
+ }catch(e){$('micInfo').textContent=erreur(e)}
+ occupe=false;
+};
+
+/* Écran */
+const plein=$('plein'),grille=$('grille'),info=$('info');
+const teintes=[['#ff0000','Rouge'],['#00ff00','Vert'],['#0000ff','Bleu'],['#ffffff','Blanc'],['#000000','Noir'],['#808080','Gris']];
+let mode='',rang=0,minuteur,depart=null;
+function teinte(){const[c,n]=teintes[rang];plein.style.background=document.body.style.background=document.documentElement.style.background=c;
+ document.querySelector('[name=theme-color]').content=c;info.style.display='';info.textContent=n+'\nTouche pour continuer';
+ clearTimeout(minuteur);minuteur=setTimeout(()=>info.style.display='none',1200)}
+function fermer(){plein.style.display='none';mode='';clearTimeout(minuteur);document.body.style.background=document.documentElement.style.background='';document.body.style.overflow='';document.querySelector('[name=theme-color]').content='#f2f2f7'}
+function ouvrir(m){mode=m;plein.style.display='block';document.body.style.overflow='hidden'}
+$('couleurs').onclick=()=>{ouvrir('c');grille.style.display='none';rang=0;teinte()};
+plein.onclick=()=>{if(mode!=='c')return;if(++rang<teintes.length)teinte();else fermer()};
+$('tactile').onclick=()=>{ouvrir('t');grille.style.display='';grille.innerHTML='<div></div>'.repeat(128);plein.style.background='#fff';
+ info.style.display='';info.textContent='Colorie toutes les cases\nMaintiens ici pour QUITTER'};
+function peindre(e){
+ if(mode!=='t')return;e.preventDefault();
+ for(const t of e.touches){const c=document.elementFromPoint(t.clientX,t.clientY);if(c&&c.parentNode===grille)c.classList.add('vu')}
+ const reste=128-grille.querySelectorAll('.vu').length;
+ info.textContent=(reste?'Cases restantes : '+reste:'Tactile complet ✅')+'\nDoigts détectés : '+e.touches.length+'\nMaintiens ici pour QUITTER';
+}
+const surInfo=t=>{const r=info.getBoundingClientRect();return t.clientX>=r.left&&t.clientX<=r.right&&t.clientY>=r.top&&t.clientY<=r.bottom};
+plein.addEventListener('touchstart',e=>{const t=e.changedTouches[0];depart=mode==='t'&&surInfo(t)?{x:t.clientX,y:t.clientY,q:Date.now()}:null;peindre(e)},{passive:false});
+plein.addEventListener('touchmove',e=>{const t=e.changedTouches[0];if(depart&&Math.hypot(t.clientX-depart.x,t.clientY-depart.y)>15)depart=null;peindre(e)},{passive:false});
+plein.addEventListener('touchend',e=>{if(depart&&Date.now()-depart.q>600){e.preventDefault();fermer()}depart=null},{passive:false});
+
+/* Mouvement */
+let o={},m={},ecoute=false;
+function afficher(){
+ const f=v=>v==null?'–':v.toFixed(1),g=m.accelerationIncludingGravity||{},r=m.rotationRate||{};
+ $('mvt').textContent='Inclinaison : avant/arrière '+f(o.beta)+'°, gauche/droite '+f(o.gamma)+'°\nBoussole : '+f(o.webkitCompassHeading)+'°\nAccéléromètre : '+f(g.x)+' / '+f(g.y)+' / '+f(g.z)+'\nGyroscope : '+f(r.alpha)+' / '+f(r.beta)+' / '+f(r.gamma);
+ const lim=v=>Math.max(-45,Math.min(45,v||0))/45*55;
+ $('bulle').style.transform='translate('+lim(o.gamma)+'px,'+lim(o.beta)+'px)';
+}
+$('capteurs').onclick=async()=>{
+ try{
+  const demandes=[window.DeviceMotionEvent,window.DeviceOrientationEvent].filter(x=>x&&x.requestPermission).map(x=>x.requestPermission());
+  if((await Promise.all(demandes)).some(r=>r!=='granted')){$('mvt').textContent='Accès refusé. Ferme l\'onglet, rouvre la page et autorise.';return}
+  $('mvt').textContent='En attente des capteurs…';
+  if(!ecoute){ecoute=true;addEventListener('devicemotion',e=>{m=e;afficher()});addEventListener('deviceorientation',e=>{o=e;afficher()})}
+ }catch(e){$('mvt').textContent=erreur(e)}
+};
+
+/* GPS */
+let suivi=null;
+$('gps').onclick=()=>{
+ if(!navigator.geolocation){$('pos').textContent='GPS non disponible.';return}
+ if(suivi!==null)navigator.geolocation.clearWatch(suivi);
+ $('pos').textContent='Recherche…';
+ suivi=navigator.geolocation.watchPosition(p=>{const c=p.coords;
+  $('pos').textContent='Latitude : '+c.latitude.toFixed(5)+'\nLongitude : '+c.longitude.toFixed(5)+'\nPrécision : ± '+Math.round(c.accuracy)+' m'+(c.altitude!=null?'\nAltitude : '+Math.round(c.altitude)+' m':'')},
+  e=>$('pos').textContent=e.code===1?'Accès refusé. Vérifie Réglages > Confidentialité > Service de localisation.':'Position introuvable : '+e.message,
+  {enableHighAccuracy:true,timeout:30000,maximumAge:0});
+};
+addEventListener('pagehide',couper);
+</script>
+</body>
+</html>
