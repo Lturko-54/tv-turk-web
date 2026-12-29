@@ -23,6 +23,7 @@ video,img.photo{width:100%;border-radius:10px;background:#000;margin-top:6px}
 label{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid #eee}
 input[type=checkbox]{width:22px;height:22px;flex:none}
 meter,audio{width:100%}
+.lien{display:block;background:#0a66d8;color:#fff;text-decoration:none;border-radius:10px;padding:12px 14px;margin:8px 2px}
 .num{width:100%;font:inherit;padding:11px;margin:4px 0;border:1px solid #bbb;border-radius:10px}
 pre{white-space:pre-wrap;font-size:14px;margin:6px 0}
 #niveau{position:relative;width:140px;height:140px;border:2px solid #999;border-radius:50%;margin:8px auto}
@@ -40,10 +41,15 @@ pre{white-space:pre-wrap;font-size:14px;margin:6px 0}
 <section><h2>Bilan</h2><div id="bilan"></div><button id="raz">Remettre à zéro (autre téléphone)</button></section>
 
 <section><h2>Antivol</h2>
-<p class="note">Une page web ne peut pas lire l'IMEI, ni savoir si le téléphone est déclaré volé : la base française n'est pas ouverte aux particuliers. Compose *#06# puis recopie les numéros ; ils ne sont ni envoyés ni enregistrés.</p>
+<p class="note">Compose *#06# puis recopie l'IMEI ici (la page ne peut pas le lire toute seule). Il n'est pas envoyé par cette page.</p>
 <input class="num" id="imei1" inputmode="numeric" autocomplete="off" placeholder="IMEI affiché par *#06#" aria-label="IMEI affiché par le téléphone">
 <input class="num" id="imei2" inputmode="numeric" autocomplete="off" placeholder="IMEI de la boîte ou de la facture" aria-label="IMEI de la boîte ou de la facture">
 <pre id="imeiRes"></pre>
+<button id="copier">Copier l'IMEI</button>
+<a class="lien" href="https://www.doctorsim.com/fr/phone-imei-checks/" target="_blank" rel="noopener noreferrer">Volé ou bloqué ? Contrôle gratuit (limité)</a>
+<a class="lien" href="https://www.doctorsim.com/fr/phone-imei-checks/blacklist-stolen-theft-unpaid-phone-check/order/" target="_blank" rel="noopener noreferrer">Volé ou bloqué ? Contrôle complet (payant, environ 1 €)</a>
+<a class="lien" href="https://www.doctorsim.com/fr/phone-imei-checks/icloud-check/order/" target="_blank" rel="noopener noreferrer">Verrouillage iCloud (payant, environ 1 €)</a>
+<p class="note" id="copie">Chaque lien copie l'IMEI puis ouvre le site doctorSIM : il reste à le coller. Un résultat propre ne garantit rien si le vol n'est pas encore déclaré.</p>
 <div id="listeVol"></div>
 <p class="note"><a href="https://checkcoverage.apple.com/?locale=fr_FR" target="_blank" rel="noopener">Contrôler le numéro de série chez Apple</a> (modèle et garantie, pas le vol)</p>
 <p class="note">Coche cette partie sur ton propre téléphone : effacer l'iPhone du vendeur efface aussi ce bilan. Au moindre point douteux, n'achète pas.</p>
@@ -157,6 +163,14 @@ function imei(){
  $('imeiRes').textContent=l.join('\n');
 }
 $('imei1').oninput=$('imei2').oninput=imei;
+async function copierImei(){
+ const n=($('imei1').value||$('imei2').value).replace(/\D/g,'');
+ if(!n){$('copie').textContent='Saisis d\'abord l\'IMEI ci-dessus.';return}
+ try{await navigator.clipboard.writeText(n);$('copie').textContent='IMEI copié : '+n+'. Colle-le sur le site.'}
+ catch(e){$('copie').textContent='Copie refusée : sélectionne le numéro et copie-le à la main.'}
+}
+$('copier').onclick=copierImei;
+document.querySelectorAll('.lien').forEach(a=>a.addEventListener('click',copierImei));
 
 /* Caméras */
 let flux=null,torcheOn=false,demande=0;
