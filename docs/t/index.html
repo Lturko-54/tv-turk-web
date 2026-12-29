@@ -41,17 +41,17 @@ pre{white-space:pre-wrap;font-size:14px;margin:6px 0}
 <section><h2>Bilan</h2><div id="bilan"></div><button id="raz">Remettre à zéro (autre téléphone)</button></section>
 
 <section><h2>Antivol</h2>
-<p class="note">Compose *#06# puis recopie l'IMEI ici (la page ne peut pas le lire toute seule). Il n'est pas envoyé par cette page.</p>
-<input class="num" id="imei1" inputmode="numeric" autocomplete="off" placeholder="IMEI affiché par *#06#" aria-label="IMEI affiché par le téléphone">
+<p class="note">Réglages > Général > Informations : garde le doigt sur l'IMEI (ou le numéro de série), touche Copier, reviens ici et touche Coller. Sur l'écran « Bonjour », touche le bouton ⓘ en bas à droite pour voir ces numéros. Apple interdit aux sites de composer *#06#. Rien n'est envoyé par cette page.</p>
+<input class="num" id="imei1" inputmode="numeric" autocomplete="off" placeholder="IMEI du téléphone" aria-label="IMEI affiché par le téléphone">
+<button data-coller="imei1">Coller l'IMEI</button>
 <input class="num" id="imei2" inputmode="numeric" autocomplete="off" placeholder="IMEI de la boîte ou de la facture" aria-label="IMEI de la boîte ou de la facture">
 <pre id="imeiRes"></pre>
-<button id="copier">Copier l'IMEI</button>
-<a class="lien" href="https://www.doctorsim.com/fr/phone-imei-checks/" target="_blank" rel="noopener noreferrer">Volé ou bloqué ? Contrôle gratuit (limité)</a>
-<a class="lien" href="https://www.doctorsim.com/fr/phone-imei-checks/blacklist-stolen-theft-unpaid-phone-check/order/" target="_blank" rel="noopener noreferrer">Volé ou bloqué ? Contrôle complet (payant, environ 1 €)</a>
-<a class="lien" href="https://www.doctorsim.com/fr/phone-imei-checks/icloud-check/order/" target="_blank" rel="noopener noreferrer">Verrouillage iCloud (payant, environ 1 €)</a>
-<p class="note" id="copie">Chaque lien copie l'IMEI puis ouvre le site doctorSIM : il reste à le coller. Un résultat propre ne garantit rien si le vol n'est pas encore déclaré.</p>
+<p class="note" id="copie"></p>
+<input class="num" id="serie" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false" placeholder="Numéro de série" aria-label="Numéro de série">
+<button data-coller="serie">Coller le n° de série</button>
+<a class="lien" id="apple" href="https://checkcoverage.apple.com/?locale=fr_FR" target="_blank" rel="noopener noreferrer">Copier le n° de série et ouvrir Apple</a>
+<p class="note">Apple confirme le modèle et la garantie, mais ne dit pas si l'iPhone est volé.</p>
 <div id="listeVol"></div>
-<p class="note"><a href="https://checkcoverage.apple.com/?locale=fr_FR" target="_blank" rel="noopener">Contrôler le numéro de série chez Apple</a> (modèle et garantie, pas le vol)</p>
 <p class="note">Coche cette partie sur ton propre téléphone : effacer l'iPhone du vendeur efface aussi ce bilan. Au moindre point douteux, n'achète pas.</p>
 </section>
 
@@ -163,14 +163,14 @@ function imei(){
  $('imeiRes').textContent=l.join('\n');
 }
 $('imei1').oninput=$('imei2').oninput=imei;
-async function copierImei(){
- const n=($('imei1').value||$('imei2').value).replace(/\D/g,'');
- if(!n){$('copie').textContent='Saisis d\'abord l\'IMEI ci-dessus.';return}
- try{await navigator.clipboard.writeText(n);$('copie').textContent='IMEI copié : '+n+'. Colle-le sur le site.'}
- catch(e){$('copie').textContent='Copie refusée : sélectionne le numéro et copie-le à la main.'}
-}
-$('copier').onclick=copierImei;
-document.querySelectorAll('.lien').forEach(a=>a.addEventListener('click',copierImei));
+document.querySelectorAll('[data-coller]').forEach(b=>b.onclick=async()=>{
+ const champ=$(b.dataset.coller);
+ try{const t=(await navigator.clipboard.readText()).trim();
+  champ.value=champ.id==='serie'?t.replace(/\s/g,'').toUpperCase().slice(0,20):t.replace(/\D/g,'').slice(0,17);
+  $('copie').textContent=champ.value?'':'Rien d\'utilisable dans ce qui a été copié.';imei()}
+ catch(e){$('copie').textContent='Collage refusé : garde le doigt sur le champ, puis touche Coller.'}
+});
+$('apple').addEventListener('click',()=>{const s=$('serie').value.trim();if(s)navigator.clipboard.writeText(s).catch(()=>{})});
 
 /* Caméras */
 let flux=null,torcheOn=false,demande=0;
